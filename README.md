@@ -13,21 +13,25 @@ Run `/reload` once after installing or updating the extension.
 
 | Key | View | Purpose |
 | --- | --- | --- |
-| `1` | `Map` | A rule, a compact text diagram, and where the rule stops applying. |
-| `2` | `Steps` | One operation at a time, with concrete input, action, output, and reason. |
+| `1` | `Map` | A rule, a text diagram whose `[n]` markers tie each row to step `n`, a step legend, and where the rule stops applying. |
+| `2` | `Steps` | One operation at a time: a step rail, the map cropped to the current step's row (`▶`), and an `Input` box, an arrow labeled with the action, and an `Output` box. |
 | `3` | `Example` | One consistent worked example, with code labeled as illustrative or runnable, never as executed. |
-| `4` | `Check` | Prediction questions with answers hidden until requested. |
+| `4` | `Check` | Predictions: pick an outcome with `a`–`d` before the answer shows, scored as `✓` / `✗`. |
 | `5` | `Source` | The original answer or topic request, available even while generation is pending or fails. |
+
+The tab bar keeps progress in view: `●` marks visited steps, `◉` the current one, and `✓n/m` counts right predictions.
 
 Use `Tab` / `Shift+Tab` to change views, `Left` / `Right` (`h` / `l`) for steps or questions, `Up` / `Down` (`k` / `j`) to scroll, `PageUp` / `PageDown` for a page, and `Home` / `End` for the section's boundaries.
 
-`Enter` toggles details in `Steps` or the answer in `Check`; moving to another step or question hides the extra detail again.
+`Enter` toggles details in `Steps` or reveals the answer in `Check` without scoring; moving to another step or question hides the extra detail again.
 
-`?` opens a focused follow-up input inside the viewer; `Enter` submits it and revises the lesson with the same source and the previous example when possible.
+`a`–`d` commits a prediction for the current check; the first pick is final, its result and answer stay visible when you return, and choices are rotated per question so the right one does not always sit under `a`. A check whose choices the model returned malformed falls back to reveal-only.
+
+`?` opens a focused follow-up input inside the viewer; `Enter` submits it and revises the lesson with the same source and the previous example when possible. After a missed prediction, `?` prefills the question with your pick and the right outcome, so the revision targets the step where your reasoning diverged.
 
 `r` retries the latest request, including its follow-up question; `Esc` cancels the question input first, then dismisses the viewer and aborts its pending model call; `q` or `Ctrl+C` also dismisses the viewer, without aborting the main agent.
 
-Scrolling, changing views, revealing answers, and resizing do not make model calls.
+Scrolling, changing views, revealing answers, committing predictions, and resizing do not make model calls.
 
 ## Teaching approach
 
@@ -35,7 +39,7 @@ For content rules, output limits, and follow-up branches, read the generation co
 
 The design draws from these local skills; the extension sends the distilled contract rather than the skill files:
 
-- `writing-for-agents`: ordered work with field-level completion criteria, a shared `trace` leading word, conditional reference, co-located definitions and caveats, and additive detail behind disclosure; pruning removes repeated rules and replaces stylistic prohibitions with target behavior.
+- `writing-for-agents`: ordered work with field-level completion criteria, the shared `trace`, `marker`, and `prediction` leading words, conditional reference, co-located definitions and caveats, and additive detail behind disclosure; pruning removes repeated rules and replaces stylistic prohibitions, such as the former `NOT Mermaid`, with target behavior (plain text with box-drawing characters, printed verbatim).
 
 - `istack-explain`, including its `map` and `plain-prose` references: mental models and literal prose.
 
@@ -73,7 +77,7 @@ The viewer uses native Pi components and the terminal's existing font, including
 
 Markdown punctuation for headings and code fences is hidden only in this reader; code highlighting, inline emphasis, and width-aware rendering remain native.
 
-Diagrams are text, not Mermaid or images, so the lesson stays keyboard-accessible and works without a browser or an external renderer.
+Diagrams are plain text printed verbatim, with only `[n]` markers recolored, so the lesson stays keyboard-accessible and works without a browser or an external renderer.
 
 The shared extension workspace supplies development dependencies; Pi supplies the three `*` peer dependencies at runtime, avoiding a second renderer or model registry.
 

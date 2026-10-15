@@ -4,7 +4,7 @@ export const lessonFixture: LessonResult = {
   lesson: {
     title: 'Caching',
     summary: 'Reuse a stored answer instead of reading the database again.',
-    diagram: '[App] -- lookup user:42 --> [Cache]\n[App] -- on miss --> [Database: Ana]',
+    diagram: '[App] -- lookup user:42 --> [Cache]  [1]\n[App] -- on miss --> [Database: Ana]  [2]',
     limits: 'A cached answer may be stale after the database changes.',
     steps: [
       {
@@ -26,7 +26,12 @@ export const lessonFixture: LessonResult = {
     ],
     example: '## One repeated request\n\nIllustrative pseudocode; not executed.\n\n```text\nget(user:42) -> MISS -> database: Ana\ncache[user:42] = Ana\nget(user:42) -> HIT -> Ana\n```',
     checks: [
-      { question: 'The cache contains `user:42 = Ana`. Does the next request read the database?', answer: 'No. A cache hit returns the stored `Ana`.' },
+      {
+        question: 'The cache contains `user:42 = Ana`. Does the next request read the database?',
+        choices: ['Yes, every request reads the database', 'No, the cache returns `Ana`'],
+        correct: 1,
+        answer: 'No. A cache hit returns the stored `Ana`.',
+      },
       { question: 'What if the database changes to `Ada`?', answer: 'The cache still returns `Ana` until it is refreshed or invalidated.' },
     ],
   },

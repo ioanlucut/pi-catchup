@@ -1,4 +1,4 @@
-import { getMarkdownTheme, type Theme } from '@earendil-works/pi-coding-agent';
+import { getMarkdownTheme, type Theme, type ThemeColor } from '@earendil-works/pi-coding-agent';
 import {
   Input,
   Key,
@@ -16,12 +16,18 @@ import { terminalText, type Lesson, type LessonResult, type LessonSource } from 
 
 const TABS = ['Map', 'Steps', 'Example', 'Check', 'Source'] as const;
 type Tab = typeof TABS[number];
+type Check = Lesson['checks'][number];
 const FRAME_ROWS = 7;
 const PANEL_HEIGHT_RATIO = 0.9;
 // Match the status viewer's neutral surface; custom-message colors can tint the whole lesson.
 const PANEL_BACKGROUND = 'toolPendingBg';
 const PANEL_BORDER = 'borderMuted';
-const CONTROLS = 'Tab views · ←/→ step · ↑/↓ scroll · Enter reveal · ? ask · Esc close';
+const CONTROLS = 'Tab views · ←/→ step · ↑/↓ scroll · a–d predict · Enter reveal · ? ask · Esc close';
+const CHOICE_KEYS = ['a', 'b', 'c', 'd'];
+// A marker `[n]` on a diagram row ties that row to step n; see the generation contract in lesson.ts.
+const MARKER = /(\[[1-9]\])/;
+// Rows of diagram kept around the current step, so the steps view keeps the trace card in sight.
+const MINIMAP_ROWS = 7;
 
 export class CatchupPanel implements Component, Focusable {
   private lesson?: Lesson;
@@ -30,6 +36,9 @@ export class CatchupPanel implements Component, Focusable {
   private check = 0;
   private detailsVisible = false;
   private answerVisible = false;
+  private visited = new Set<number>();
+  // Committed predictions: check index → original choice index; a prediction is final once made.
+  private picks = new Map<number, number>();
   private scroll = 0;
   private maxScroll = 0;
   private viewportRows = 1;
@@ -42,8 +51,7 @@ export class CatchupPanel implements Component, Focusable {
     placeholder: 'What is still unclear?',
     placeholderStyle: (text) => this.theme.fg('muted', text),
   });
-  private markdown?: Markdown;
-  private markdownText = '';
+  private body?: { key: string; lines: string[] };
   private hasFocus = false;
 
   constructor(
@@ -90,6 +98,8 @@ export class CatchupPanel implements Component, Focusable {
     this.check = 0;
     this.detailsVisible = false;
     this.answerVisible = false;
+    this.visited.clear();
+    this.picks.clear();
     this.tab = 'Map';
     this.changed();
   }
@@ -138,8 +148,13 @@ export class CatchupPanel implements Component, Focusable {
       if (this.tab === 'Steps') this.detailsVisible = !this.detailsVisible;
       if (this.tab === 'Check') this.answerVisible = !this.answerVisible;
       this.changed();
-    } else if (data === '?' && !this.pending && this.lesson) {
+    } else if (CHOICE_KEYS.includes(data) && this.tab === 'Check') this.predict(CHOICE_KEYS.indexOf(data));
+    else if (data === '?' && !this.pending && this.lesson) {
       this.asking = true;
+      this.input.setValue('');
+      const missed = this.missedPrediction();
+      // Bracketed paste leaves the cursor after the prefilled text, ready to edit or submit.
+      if (missed) this.input.handleInput(`\u001b[200~${missed}\u001b[201~`);
       this.input.focused = this.hasFocus;
       this.tui.requestRender();
     } else if (data === 'r' && !this.pending) this.ask('');
@@ -167,14 +182,16 @@ export class CatchupPanel implements Component, Focusable {
     const styledTitle = this.theme.fg('accent', this.theme.bold(truncateToWidth(title, contentWidth, '…', false)));
     const tabs = TABS.map((tab, index) => {
       const label = `${index + 1} ${tab}`;
-      return tab === this.tab ? this.theme.fg('accent', this.theme.bold(`[${label}]`)) : this.theme.fg('muted', label);
+      const name = tab === this.tab ? this.theme.fg('accent', this.theme.bold(`[${label}]`)) : this.theme.fg('muted', label);
+      const badge = this.badge(tab);
+      return badge ? `${name} ${badge}` : name;
     }).join('  ');
     const status = this.pending
       ? 'Building lesson with your active model… · Esc cancels only this view'
       : this.error ? `Error: ${this.error}` : `AI-generated · not executed · ${this.usage}`;
     const controls = this.asking
       ? this.theme.fg('text', this.input.render(contentWidth)[0])
-      : this.theme.fg('dim', width < 60 ? '1–5 · ←→ · ↑↓ · Enter · ? · Esc' : width < 80 ? '1–5 views · ←→ step · ↑↓ scroll · Enter · ? · Esc' : CONTROLS);
+      : this.theme.fg('dim', width < 60 ? '1–5 · ←→ · ↑↓ · a–d · Enter · ? · Esc' : width < 90 ? '1–5 views · ←→ step · ↑↓ scroll · a–d predict · Enter · ? · Esc' : CONTROLS);
     if (compact) return [styledTitle, ...visible, controls].slice(0, rows).map((line) => this.surface(line, width));
     const scrollHint = this.maxScroll > 0 ? `${this.scroll + 1}–${Math.min(body.length, this.scroll + this.viewportRows)}/${body.length} lines · ` : '';
     const rule = '─'.repeat(Math.max(0, width - 2));
@@ -191,7 +208,7 @@ export class CatchupPanel implements Component, Focusable {
   }
 
   invalidate(): void {
-    this.markdown = undefined;
+    this.body = undefined;
     this.input.invalidate();
   }
 
@@ -199,7 +216,7 @@ export class CatchupPanel implements Component, Focusable {
 
   private changed(): void {
     this.scroll = 0;
-    this.markdown = undefined;
+    this.body = undefined;
     this.tui.requestRender();
   }
 
@@ -222,41 +239,181 @@ export class CatchupPanel implements Component, Focusable {
     this.changed();
   }
 
-  private bodyText(): string {
-    if (this.tab === 'Source') {
-      return `## ${this.source.kind === 'answer' ? 'Original answer' : 'Requested topic'}\n\n${this.source.text}`;
-    }
-    if (!this.lesson) return this.pending
-      ? '## A smaller explanation, one view at a time\n\nPreparing a map, concrete steps, a worked example, and prediction questions.\n\nThe original source is available in view **5** while you wait.'
-      : `## Could not build the lesson\n\n${this.error}\n\nPress **r** to retry, **5** for the source, or **Esc** to return to chat.`;
+  /** Commits the prediction shown under `letter`; a check accepts one prediction, so the score stays honest. */
+  private predict(letter: number): void {
+    const check = this.lesson?.checks[this.check];
+    if (!check?.choices || this.picks.has(this.check)) return;
+    const order = choiceOrder(check);
+    if (letter >= order.length) return;
+    this.picks.set(this.check, order[letter]);
+    this.changed();
+  }
+
+  /** A ready-to-send follow-up for a wrong prediction, so `?` repairs the exact miss. */
+  private missedPrediction(): string {
+    const check = this.lesson?.checks[this.check];
+    const pick = this.picks.get(this.check);
+    if (this.tab !== 'Check' || !check?.choices || pick === undefined || pick === check.correct) return '';
+    const question = truncateToWidth(check.question.replace(/\s+/g, ' '), 200, '…', false);
+    return `On check ${this.check + 1} ("${question}") I predicted "${check.choices[pick]}", but the answer is "${check.choices[check.correct!]}". Where does my reasoning break?`;
+  }
+
+  private badge(tab: Tab): string {
     const lesson = this.lesson;
-    if (this.tab === 'Map') {
-      const fence = '`'.repeat(Math.max(3, ...Array.from(lesson.diagram.matchAll(/`+/g), (match) => match[0].length + 1)));
-      return `## The rule\n\n${lesson.summary}\n\n${fence}text\n${lesson.diagram}\n${fence}\n\n### Where the rule stops\n\n${lesson.limits}`;
+    if (!lesson) return '';
+    if (tab === 'Steps') {
+      return lesson.steps.map((_step, index) => index === this.step && this.tab === 'Steps'
+        ? this.theme.fg('accent', '◉')
+        : this.visited.has(index) ? this.theme.fg('text', '●') : this.theme.fg('dim', '○')).join('');
     }
-    if (this.tab === 'Example') return lesson.example;
-    if (this.tab === 'Steps') {
-      const step = lesson.steps[this.step];
-      return `## ${this.step + 1} / ${lesson.steps.length} · ${step.title}\n\n**Input**\n\n${step.input}\n\n**Operation**\n\n${step.action}\n\n**Output**\n\n${step.output}\n\n**Why**\n\n${step.why}\n\n${this.detailsVisible ? `### More detail\n\n${step.details}` : '_Enter reveals more detail. Left / Right changes the step._'}`;
-    }
-    const check = lesson.checks[this.check];
-    return `## Predict the result · ${this.check + 1} / ${lesson.checks.length}\n\n${check.question}\n\n${this.answerVisible ? `### Answer\n\n${check.answer}` : '_Think of your answer first. Enter reveals the explanation._'}`;
+    if (tab !== 'Check') return '';
+    const scored = lesson.checks.filter((check) => check.choices).length;
+    if (!scored) return '';
+    const correct = lesson.checks.filter((check, index) => check.choices && this.picks.get(index) === check.correct).length;
+    return this.theme.fg(this.picks.size ? 'text' : 'dim', `✓${correct}/${scored}`);
   }
 
   private renderBody(width: number): string[] {
-    const text = this.bodyText();
-    if (!this.markdown || text !== this.markdownText) {
-      const markdownTheme = getMarkdownTheme();
-      this.markdown = new Markdown(text, 0, 0, {
-        ...markdownTheme,
-        // Retain highlighting and hierarchy without showing Markdown punctuation in the reader.
-        heading: (text) => /^#{1,6}\s*$/.test(terminalText(text)) ? '' : markdownTheme.heading(text),
-        codeBlockBorder: () => '',
-        codeBlockIndent: '',
-      }, { color: (text) => this.theme.fg('text', text) });
-      this.markdownText = text;
+    const key = JSON.stringify([width, this.tab, this.step, this.check, this.detailsVisible, this.answerVisible,
+      [...this.picks], this.pending, this.error, this.lesson?.title]);
+    if (this.body?.key !== key) this.body = { key, lines: this.bodyLines(width) };
+    return this.body.lines;
+  }
+
+  private bodyLines(width: number): string[] {
+    if (this.tab === 'Source') {
+      return this.md(`## ${this.source.kind === 'answer' ? 'Original answer' : 'Requested topic'}\n\n${this.source.text}`, width);
     }
-    return this.markdown.render(width);
+    if (!this.lesson) return this.md(this.pending
+      ? '## A smaller explanation, one view at a time\n\nPreparing a map, concrete steps, a worked example, and prediction questions.\n\nThe original source is available in view **5** while you wait.'
+      : `## Could not build the lesson\n\n${this.error}\n\nPress **r** to retry, **5** for the source, or **Esc** to return to chat.`, width);
+    if (this.tab === 'Map') return this.mapLines(this.lesson, width);
+    if (this.tab === 'Steps') return this.stepLines(this.lesson, width);
+    if (this.tab === 'Check') return this.checkLines(this.lesson, width);
+    return this.md(this.lesson.example, width);
+  }
+
+  private mapLines(lesson: Lesson, width: number): string[] {
+    const legend = lesson.steps.map((step, index) => truncateToWidth(
+      `${this.theme.fg('accent', this.theme.bold(`[${index + 1}]`))} ${this.theme.fg('text', terminalText(step.title).replace(/\s+/g, ' '))}`,
+      width, '…', false,
+    ));
+    return [
+      ...this.md(`## The rule\n\n${lesson.summary}`, width),
+      '',
+      ...this.diagram(lesson.diagram, width),
+      '',
+      ...legend,
+      '',
+      ...this.md(`### Where the rule stops\n\n${lesson.limits}`, width),
+    ];
+  }
+
+  private stepLines(lesson: Lesson, width: number): string[] {
+    this.visited.add(this.step);
+    const step = lesson.steps[this.step];
+    const rail = lesson.steps.map((_step, index) => index === this.step
+      ? this.theme.fg('accent', this.theme.bold(`◉ ${index + 1}`))
+      : this.theme.fg(this.visited.has(index) ? 'text' : 'dim', `${this.visited.has(index) ? '●' : '○'} ${index + 1}`))
+      .join(this.theme.fg('dim', ' ── '));
+    const minimap = this.diagram(lesson.diagram, width, this.step + 1);
+    const arrow = this.md(step.action, Math.max(1, width - 4)).map((line) => `  ${this.theme.fg('accent', '│')} ${line}`);
+    return [
+      ...this.md(`## ${this.step + 1} / ${lesson.steps.length} · ${step.title}`, width),
+      truncateToWidth(rail, width, '…', false),
+      '',
+      ...(minimap.length ? [...minimap, ''] : []),
+      ...this.box('Input', step.input, width, 'muted'),
+      ...arrow,
+      `  ${this.theme.fg('accent', '▼')}`,
+      ...this.box('Output', step.output, width, 'accent'),
+      '',
+      ...this.md(`**Why**\n\n${step.why}\n\n${this.detailsVisible ? `### More detail\n\n${step.details}` : '_Enter reveals more detail. Left / Right changes the step._'}`, width),
+    ];
+  }
+
+  private checkLines(lesson: Lesson, width: number): string[] {
+    const check = lesson.checks[this.check];
+    const pick = this.picks.get(this.check);
+    const rail = lesson.checks.map((item, index) => {
+      const picked = this.picks.get(index);
+      if (picked !== undefined) return this.theme.fg(picked === item.correct ? 'success' : 'error', picked === item.correct ? '✓' : '✗');
+      return index === this.check ? this.theme.fg('accent', '◉') : this.theme.fg('dim', '○');
+    }).join(' ');
+    const lines = [
+      ...this.md(`## Predict the result · ${this.check + 1} / ${lesson.checks.length}`, width),
+      truncateToWidth(rail, width, '…', false),
+      '',
+      ...this.md(check.question, width),
+      '',
+    ];
+    if (check.choices) {
+      choiceOrder(check).forEach((original, letter) => {
+        const text = check.choices![original];
+        const state = pick === undefined ? 'open' : original === check.correct ? 'correct' : original === pick ? 'wrong' : 'other';
+        const mark = state === 'correct' ? this.theme.fg('success', '✓')
+          : state === 'wrong' ? this.theme.fg('error', '✗')
+            : this.theme.fg(state === 'open' ? 'accent' : 'dim', CHOICE_KEYS[letter]);
+        this.md(text, Math.max(1, width - 4), state === 'other' ? 'dim' : 'text')
+          .forEach((line, index) => lines.push(`${index === 0 ? ` ${mark}` : '  '}  ${line}`));
+      });
+      lines.push('');
+    }
+    const revealed = pick !== undefined || this.answerVisible;
+    const hint = check.choices
+      ? pick === undefined
+        ? `_Press **a**–**${CHOICE_KEYS[check.choices.length - 1]}** to commit a prediction; Enter reveals without scoring._`
+        : pick === check.correct ? '_Right. Left / Right moves to the next prediction._' : '_Missed. Press **?** to ask where your reasoning broke; the question is prefilled._'
+      : '_Think of your answer first. Enter reveals the explanation._';
+    lines.push(...this.md(revealed ? `### Answer\n\n${check.answer}\n\n${pick === undefined ? '' : hint}` : hint, width));
+    const scored = lesson.checks.filter((item) => item.choices).length;
+    if (scored && lesson.checks.every((item, index) => !item.choices || this.picks.has(index))) {
+      const correct = lesson.checks.filter((item, index) => item.choices && this.picks.get(index) === item.correct).length;
+      lines.push('', truncateToWidth(this.theme.fg('accent', this.theme.bold(`All predictions made: ${correct} / ${scored} correct.`)), width, '…', false));
+    }
+    return lines;
+  }
+
+  /** Renders the diagram verbatim; with `current`, rows holding marker `[current]` light up as "you are here". */
+  private diagram(diagram: string, width: number, current?: number): string[] {
+    const rows = diagram.replaceAll('\t', '  ').split('\n');
+    const here = current === undefined ? -1 : rows.findIndex((row) => row.includes(`[${current}]`));
+    if (current !== undefined && here < 0) return [];
+    const start = here < 0 ? 0 : Math.max(0, Math.min(rows.length - MINIMAP_ROWS, here - Math.floor(MINIMAP_ROWS / 2)));
+    const shown = here < 0 ? rows : rows.slice(start, start + MINIMAP_ROWS);
+    return shown.map((row) => {
+      const lit = current === undefined || row.includes(`[${current}]`);
+      const text = row.split(MARKER).map((part) => MARKER.test(part)
+        ? this.theme.fg(current === undefined || part === `[${current}]` ? 'accent' : 'dim', current === undefined || part === `[${current}]` ? this.theme.bold(part) : part)
+        : part ? this.theme.fg(lit ? 'text' : 'dim', part) : '').join('');
+      const prefix = current === undefined ? '' : lit ? `${this.theme.fg('accent', '▶')} ` : '  ';
+      return truncateToWidth(prefix + text, width, '…', false);
+    });
+  }
+
+  /** A titled frame around Markdown content: the trace's literal input and output states. */
+  private box(label: string, text: string, width: number, labelColor: ThemeColor): string[] {
+    if (width < 8) return [this.theme.fg(labelColor, label), ...this.md(text, width)];
+    const inner = width - 4;
+    const fittedLabel = truncateToWidth(label, inner, '…', false);
+    const top = this.theme.fg(PANEL_BORDER, '┌ ') + this.theme.fg(labelColor, this.theme.bold(fittedLabel))
+      + this.theme.fg(PANEL_BORDER, ` ${'─'.repeat(Math.max(0, inner - visibleWidth(fittedLabel)))}┐`);
+    const rows = this.md(text, inner).map((line) => {
+      const fitted = truncateToWidth(line, inner, '…', false);
+      return `${this.theme.fg(PANEL_BORDER, '│')} ${fitted}${' '.repeat(Math.max(0, inner - visibleWidth(fitted)))} ${this.theme.fg(PANEL_BORDER, '│')}`;
+    });
+    return [top, ...rows, this.theme.fg(PANEL_BORDER, `└${'─'.repeat(width - 2)}┘`)];
+  }
+
+  private md(text: string, width: number, color: ThemeColor = 'text'): string[] {
+    const markdownTheme = getMarkdownTheme();
+    return new Markdown(text, 0, 0, {
+      ...markdownTheme,
+      // Retain highlighting and hierarchy without showing Markdown punctuation in the reader.
+      heading: (text) => /^#{1,6}\s*$/.test(terminalText(text)) ? '' : markdownTheme.heading(text),
+      codeBlockBorder: () => '',
+      codeBlockIndent: '',
+    }, { color: (text) => this.theme.fg(color, text) }).render(width);
   }
 
   private row(text: string, width: number): string {
@@ -275,4 +432,12 @@ export class CatchupPanel implements Component, Focusable {
     const painted = padded.replace(/\u001b\[(?:0|49)?m/g, (reset) => reset + background);
     return this.theme.bg(PANEL_BACKGROUND, painted);
   }
+}
+
+/** A stable per-question rotation, so the right choice does not always sit under `a`. */
+function choiceOrder(check: Check): number[] {
+  const count = check.choices?.length ?? 0;
+  let hash = 0;
+  for (const char of check.question) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return Array.from({ length: count }, (_value, index) => (index + hash) % count);
 }

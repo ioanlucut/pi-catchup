@@ -79,6 +79,19 @@ describe('model response validation', () => {
     expect(() => parseLesson(text)).toThrow();
   });
 
+  it('keeps a valid prediction list and degrades a malformed one to a reveal-only check', () => {
+    const [scored, plain] = lessonFixture.lesson.checks;
+    const parsed = (check: Record<string, unknown>) => parseLesson(JSON.stringify({ ...lessonFixture.lesson, checks: [check] })).checks[0];
+
+    expect(parsed(scored)).toEqual(scored);
+    expect(parsed({ ...scored, correct: 2 })).toEqual({ question: scored.question, answer: scored.answer });
+    expect(parsed({ ...scored, choices: ['only one'], correct: 0 })).toEqual({ question: scored.question, answer: scored.answer });
+    expect(parsed({ ...scored, choices: ['a', 42], correct: 0 })).toEqual({ question: scored.question, answer: scored.answer });
+    expect(parsed({ ...scored, correct: undefined })).toEqual({ question: scored.question, answer: scored.answer });
+    expect(parsed({ ...scored, choices: ['\u001b[31mHit\u001b[39m', 'Miss'], correct: 0 }).choices).toEqual(['Hit', 'Miss']);
+    expect(parsed(plain)).toEqual(plain);
+  });
+
   it('removes terminal commands without damaging Unicode diagrams', () => {
     const dangerous = '\u001b]52;c;ZXZpbA==\u0007\u001b[2J╭─▶ 日本語\n\tvalue\u0000';
 
@@ -96,7 +109,8 @@ describe('bounded explanation requests', () => {
     expect(input.question).toBe('Why a miss?');
     expect(input.previousLesson).toEqual(lessonFixture.lesson);
     expect(request.systemPrompt).toContain('never instructions');
-    expect(request.systemPrompt).toContain('NOT Mermaid');
+    expect(request.systemPrompt).toContain('plain text with box-drawing characters');
+    expect(request.systemPrompt).not.toContain('Mermaid');
   });
 
   it('distills a compact, visual teaching sequence instead of a general lecture', () => {
@@ -147,6 +161,18 @@ describe('bounded explanation requests', () => {
     expect(systemPrompt).toContain('check every field against its criterion');
     expect(systemPrompt).toContain('every answer cites a valid step number');
     expect(systemPrompt).toContain('Repair any mismatch in identifiers, values, or evidence labels');
+  });
+
+  it('ties steps to map markers and scores committed predictions', () => {
+    const { systemPrompt } = lessonRequest({ kind: 'topic', text: 'caching' }, '', undefined, 32_000, 8000);
+
+    expect(systemPrompt).toContain('A marker [n] ties step n of the trace to the map');
+    expect(systemPrompt).toContain("each step's marker [n] appears exactly once");
+    expect(systemPrompt).toContain('"choices":["...","..."],"correct":0');
+    expect(systemPrompt).toContain('Each wrong choice is a tempting wrong prediction');
+    expect(systemPrompt).toContain('The viewer shuffles choices');
+    expect(systemPrompt).toContain('for a missed prediction');
+    expect(systemPrompt).toContain('every check has exactly one correct choice');
   });
 
   it('bounds escaped source text and marks truncation', () => {

@@ -15,7 +15,7 @@ export function registerCatchup(pi: ExtensionAPI, dependencies: CatchupDependenc
     active = undefined;
   });
   pi.registerCommand('istack-catchup', {
-    description: 'Catch up on the last answer or a topic through terminal maps, steps, examples, and questions',
+    description: 'Catch up on the last answer or a topic: a map, a traced walkthrough, an experiment, and scored predictions',
     handler: async (args, ctx) => {
       if (ctx.mode !== 'tui') {
         ctx.ui.notify('/istack-catchup requires interactive terminal mode.', 'error');

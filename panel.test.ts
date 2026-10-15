@@ -72,6 +72,79 @@ describe('terminal learning views', () => {
     expect(mockAsk).not.toHaveBeenCalled();
   });
 
+  it('draws each step as an input box, an action arrow, and an output box under a "you are here" map', () => {
+    const { panel, view } = harness();
+    panel.setLesson(lessonFixture);
+    panel.handleInput('2');
+    const lines = view().split('\n');
+
+    expect(lines.some((line) => line.includes('▶ [App] -- lookup user:42 --> [Cache]  [1]'))).toBe(true);
+    expect(lines.some((line) => line.includes('  [App] -- on miss --> [Database: Ana]  [2]'))).toBe(true);
+    expect(lines.some((line) => line.includes('┌ Input ─'))).toBe(true);
+    expect(lines.some((line) => /│ The app looks for user:42 in the cache\./.test(line))).toBe(true);
+    expect(lines.some((line) => line.includes('▼'))).toBe(true);
+    expect(lines.some((line) => line.includes('┌ Output ─'))).toBe(true);
+    expect(view()).toContain('◉ 1 ── ○ 2');
+    panel.handleInput('l');
+    expect(view()).toContain('● 1 ── ◉ 2');
+    expect(view()).toContain('▶ [App] -- on miss --> [Database: Ana]  [2]');
+  });
+
+  it('lists the map markers as a legend for the steps', () => {
+    const { panel, view } = harness();
+    panel.setLesson(lessonFixture);
+
+    expect(view()).toContain('[1] Look in the cache');
+    expect(view()).toContain('[2] Read the database');
+  });
+
+  it('scores one committed prediction per check and keeps the result when revisiting', () => {
+    const { panel, view, mockAsk } = harness();
+    panel.setLesson(lessonFixture);
+    panel.handleInput('4');
+
+    expect(view()).toContain('Press a–b to commit a prediction');
+    expect(view()).toContain('✓0/1');
+    expect(view()).not.toContain('No. A cache hit');
+    const letter = view().split('\n').find((line) => line.includes('No, the cache returns Ana'))!.match(/│\s+([ab])\s/)![1];
+    panel.handleInput(letter === 'a' ? 'b' : 'a');
+    expect(view()).toContain('✗');
+    expect(view()).toContain('No. A cache hit');
+    expect(view()).toContain('Missed.');
+    panel.handleInput(letter);
+    expect(view()).toContain('✓0/1');
+    panel.handleInput('l');
+    panel.handleInput('h');
+    expect(view()).toContain('No. A cache hit');
+    expect(mockAsk).not.toHaveBeenCalled();
+  });
+
+  it('prefills a follow-up that names the missed prediction', () => {
+    const { panel, view, mockAsk } = harness();
+    panel.setLesson(lessonFixture);
+    panel.handleInput('4');
+    const letter = view().split('\n').find((line) => line.includes('Yes, every request'))!.match(/│\s+([ab])\s/)![1];
+    panel.handleInput(letter);
+    panel.handleInput('?');
+    panel.handleInput('\r');
+
+    expect(mockAsk).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('I predicted "Yes, every request reads the database", but the answer is "No, the cache returns `Ana`"'));
+  });
+
+  it('counts a right prediction and reports the final score', () => {
+    const { panel, view } = harness();
+    panel.setLesson({ ...lessonFixture, lesson: { ...lessonFixture.lesson, checks: [lessonFixture.lesson.checks[0]] } });
+    panel.handleInput('4');
+    const letter = view().split('\n').find((line) => line.includes('No, the cache returns Ana'))!.match(/│\s+([ab])\s/)![1];
+    panel.handleInput(letter);
+
+    expect(view()).toContain('✓1/1');
+    expect(view()).toContain('All predictions made: 1 / 1 correct.');
+    panel.handleInput('?');
+    expect(view()).toContain('Ask: ');
+    expect(view()).not.toContain('I predicted');
+  });
+
   it('hides prediction answers until Enter and hides them again on the next question', () => {
     const { panel, view } = harness();
     panel.setLesson(lessonFixture);
