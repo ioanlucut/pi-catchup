@@ -1,6 +1,6 @@
-import { stripVTControlCharacters } from 'node:util';
 import type { Usage } from '@earendil-works/pi-ai';
 import type { ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
+import { terminalText } from '../_shared/terminal.js';
 
 const MAX_SOURCE_CHARS = 24_000;
 const MAX_RESPONSE_CHARS = 64_000;
@@ -37,10 +37,7 @@ export type GenerateLesson = (
   signal: AbortSignal,
 ) => Promise<LessonResult>;
 
-export function terminalText(text: string): string {
-  return stripVTControlCharacters(text.replaceAll('\r\n', '\n'))
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
-}
+export { terminalText } from '../_shared/terminal.js';
 
 export function lessonSource(
   args: string,

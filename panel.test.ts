@@ -158,6 +158,42 @@ describe('terminal learning views', () => {
     expect(view()).not.toContain('until it is refreshed');
   });
 
+  it.each(['visible', 'hidden', 'revisited', 'another view'])('never scores a check after revealing its answer (%s)', (state) => {
+    const { panel, view } = harness();
+    panel.setLesson(lessonFixture);
+    panel.handleInput('4');
+    const letter = view().split('\n').find((line) => line.includes('No, the cache returns Ana'))!.match(/│\s+([ab])\s/)![1];
+    panel.handleInput('\r');
+    if (state === 'hidden') panel.handleInput('\r');
+    if (state === 'revisited') {
+      panel.handleInput('l');
+      panel.handleInput('h');
+    }
+    if (state === 'another view') {
+      panel.handleInput('1');
+      panel.handleInput('4');
+    }
+    panel.handleInput(letter);
+
+    expect(view()).toContain('✓0/1');
+    expect(view()).not.toContain('All predictions made');
+    expect(view()).not.toContain('Press a–b to commit a prediction');
+    expect(view()).toContain('without scoring');
+  });
+
+  it('allows predictions again for a newly generated lesson', () => {
+    const { panel, view } = harness();
+    panel.setLesson(lessonFixture);
+    panel.handleInput('4');
+    panel.handleInput('\r');
+    panel.setLesson(lessonFixture);
+    panel.handleInput('4');
+    const letter = view().split('\n').find((line) => line.includes('No, the cache returns Ana'))!.match(/│\s+([ab])\s/)![1];
+    panel.handleInput(letter);
+
+    expect(view()).toContain('✓1/1');
+  });
+
   it('navigates views with Tab and Shift+Tab without model calls', () => {
     const { panel, view, mockAsk } = harness();
     panel.setLesson(lessonFixture);

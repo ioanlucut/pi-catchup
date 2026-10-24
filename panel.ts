@@ -36,6 +36,7 @@ export class CatchupPanel implements Component, Focusable {
   private check = 0;
   private detailsVisible = false;
   private answerVisible = false;
+  private revealedChecks = new Set<number>();
   private visited = new Set<number>();
   // Committed predictions: check index → original choice index; a prediction is final once made.
   private picks = new Map<number, number>();
@@ -100,6 +101,7 @@ export class CatchupPanel implements Component, Focusable {
     this.answerVisible = false;
     this.visited.clear();
     this.picks.clear();
+    this.revealedChecks.clear();
     this.tab = 'Map';
     this.changed();
   }
@@ -146,7 +148,10 @@ export class CatchupPanel implements Component, Focusable {
     else if (matchesKey(data, Key.right) || data === 'l') this.move(1);
     else if (matchesKey(data, Key.enter)) {
       if (this.tab === 'Steps') this.detailsVisible = !this.detailsVisible;
-      if (this.tab === 'Check') this.answerVisible = !this.answerVisible;
+      if (this.tab === 'Check') {
+        this.answerVisible = !this.answerVisible;
+        if (this.answerVisible && this.lesson) this.revealedChecks.add(this.check);
+      }
       this.changed();
     } else if (CHOICE_KEYS.includes(data) && this.tab === 'Check') this.predict(CHOICE_KEYS.indexOf(data));
     else if (data === '?' && !this.pending && this.lesson) {
@@ -242,7 +247,7 @@ export class CatchupPanel implements Component, Focusable {
   /** Commits the prediction shown under `letter`; a check accepts one prediction, so the score stays honest. */
   private predict(letter: number): void {
     const check = this.lesson?.checks[this.check];
-    if (!check?.choices || this.picks.has(this.check)) return;
+    if (!check?.choices || this.picks.has(this.check) || this.revealedChecks.has(this.check)) return;
     const order = choiceOrder(check);
     if (letter >= order.length) return;
     this.picks.set(this.check, order[letter]);
@@ -362,10 +367,12 @@ export class CatchupPanel implements Component, Focusable {
     const revealed = pick !== undefined || this.answerVisible;
     const hint = check.choices
       ? pick === undefined
-        ? `_Press **a**–**${CHOICE_KEYS[check.choices.length - 1]}** to commit a prediction; Enter reveals without scoring._`
+        ? this.revealedChecks.has(this.check)
+          ? '_Answer revealed without scoring. Enter toggles the explanation._'
+          : `_Press **a**–**${CHOICE_KEYS[check.choices.length - 1]}** to commit a prediction; Enter reveals without scoring._`
         : pick === check.correct ? '_Right. Left / Right moves to the next prediction._' : '_Missed. Press **?** to ask where your reasoning broke; the question is prefilled._'
       : '_Think of your answer first. Enter reveals the explanation._';
-    lines.push(...this.md(revealed ? `### Answer\n\n${check.answer}\n\n${pick === undefined ? '' : hint}` : hint, width));
+    lines.push(...this.md(revealed ? `### Answer\n\n${check.answer}\n\n${check.choices ? hint : ''}` : hint, width));
     const scored = lesson.checks.filter((item) => item.choices).length;
     if (scored && lesson.checks.every((item, index) => !item.choices || this.picks.has(index))) {
       const correct = lesson.checks.filter((item, index) => item.choices && this.picks.get(index) === item.correct).length;

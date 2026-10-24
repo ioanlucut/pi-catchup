@@ -23,7 +23,7 @@ The tab bar keeps progress in view: `●` marks visited steps, `◉` the current
 
 Use `Tab` / `Shift+Tab` to change views, `Left` / `Right` (`h` / `l`) for steps or questions, `Up` / `Down` (`k` / `j`) to scroll, `PageUp` / `PageDown` for a page, and `Home` / `End` for the section's boundaries.
 
-`Enter` toggles details in `Steps` or reveals the answer in `Check` without scoring; moving to another step or question hides the extra detail again.
+`Enter` toggles details in `Steps` or reveals the answer in `Check` without scoring; moving to another step or question hides the extra detail again. Revealing an answer before predicting permanently disables scoring for that check in the current lesson, even after hiding it or returning to it.
 
 `a`–`d` commits a prediction for the current check; the first pick is final, its result and answer stay visible when you return, and choices are rotated per question so the right one does not always sit under `a`. A check whose choices the model returned malformed falls back to reveal-only.
 
