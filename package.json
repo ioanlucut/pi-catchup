@@ -1,5 +1,5 @@
 {
-  "name": "istack-catchup",
+  "name": "@istack/catchup",
   "private": true,
   "type": "module",
   "pi": {

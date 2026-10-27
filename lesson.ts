@@ -1,6 +1,6 @@
 import type { Usage } from '@earendil-works/pi-ai';
 import type { ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
-import { terminalText } from '../_shared/terminal.js';
+import { terminalText } from '../../_shared/terminal.js';
 
 const MAX_SOURCE_CHARS = 24_000;
 const MAX_RESPONSE_CHARS = 64_000;
@@ -37,7 +37,7 @@ export type GenerateLesson = (
   signal: AbortSignal,
 ) => Promise<LessonResult>;
 
-export { terminalText } from '../_shared/terminal.js';
+export { terminalText } from '../../_shared/terminal.js';
 
 export function lessonSource(
   args: string,

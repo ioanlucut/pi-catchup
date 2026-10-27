@@ -81,4 +81,4 @@ Diagrams are plain text printed verbatim, with only `[n]` markers recolored, so 
 
 The shared extension workspace supplies development dependencies; Pi supplies the three `*` peer dependencies at runtime, avoiding a second renderer or model registry.
 
-Run `npm --prefix files/dot_pi/agent/extensions run test:unit -- istack-catchup`, `npm --prefix files/dot_pi/agent/extensions run test:integration -- istack-catchup`, and `npm --prefix files/dot_pi/agent/extensions run -s typecheck:catchup` from the repository root.
+Run `npm --prefix files/dot_pi/agent/extensions run test:unit -- istack/catchup`, `npm --prefix files/dot_pi/agent/extensions run test:integration -- istack/catchup`, and `npm --prefix files/dot_pi/agent/extensions run -s typecheck:catchup` from the repository root.
