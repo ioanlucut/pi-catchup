@@ -69,7 +69,7 @@ Lessons and questions remain in memory only while the viewer is open; the extens
 
 ## Rendering and maintenance
 
-The overlay inherits Pi's active theme, including `system`: the same neutral `toolPendingBg` surface and `borderMuted` frame as `istack-status`, with `accent` for the title and selected view, `text` for prose and input, and native Markdown and syntax tokens for content.
+The overlay inherits Pi's active theme, including `system`: the same neutral `toolPendingBg` surface and `borderMuted` frame as `istack-progress`, with `accent` for the title and selected view, `text` for prose and input, and native Markdown and syntax tokens for content.
 
 Theme invalidation rebuilds cached Markdown and code highlighting, so a theme switch updates an open viewer; neither the extension nor its model request selects a palette.
 
