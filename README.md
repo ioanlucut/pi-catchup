@@ -1,9 +1,15 @@
 # pi-catchup
 
-[![test](https://github.com/ioanlucut/pi-catchup/actions/workflows/test.yml/badge.svg)](https://github.com/ioanlucut/pi-catchup/actions/workflows/test.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+Lost track of what your [Pi](https://github.com/earendil-works/pi) agent just did? `/catchup` turns its last answer, or any concept you name, into a short lesson in the terminal.
 
-Lost track of what your [Pi](https://github.com/earendil-works/pi) agent just did? `/catchup` turns its last answer, or any concept you name, into a short lesson in the terminal: a map, the steps, one worked example, and a quiz that checks you really got it.
+```text
+last answer or a topic ──▶ one model call, no tools ──▶ lesson panel
+                                                         1 Map      the rule as a diagram
+                                                         2 Steps    input ─▶ action ─▶ output
+                                                         3 Example  one worked case
+                                                         4 Check    predict, then see the answer
+                                                         5 Source   the original text
+```
 
 | `Steps`: one operation at a time, tied to the map | `Check`: commit a prediction, then see the answer |
 | --- | --- |
@@ -14,6 +20,11 @@ pi install git:github.com/ioanlucut/pi-catchup
 ```
 
 Then `/reload` in Pi.
+
+[![test](https://github.com/ioanlucut/pi-catchup/actions/workflows/test.yml/badge.svg)](https://github.com/ioanlucut/pi-catchup/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+A long answer you skimmed becomes a lesson you can check: the quiz scores your predictions, so you know whether you understood it or only read it.
 
 ## Use
 
@@ -67,8 +78,8 @@ The viewer uses Pi's own components and the active theme, including `system`; a 
 
 The lesson format draws on these skills; the extension sends its own distilled instructions (see `LESSON_PROMPT` in [`lesson.ts`](lesson.ts)), not the skill files:
 
-- `teach` and `writing-for-agents` from [mattpocock/skills](https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity): retrieval practice, ordered steps with clear completion criteria.
-- `show-me` from [humanlayer/skills](https://github.com/humanlayer/skills/tree/4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329/plugins/show-me/skills/show-me): choosing the smallest view that makes the point.
+- The [teach](https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/teach) and [writing-for-agents](https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/writing-for-agents) skills: retrieval practice, ordered steps with clear completion criteria.
+- The [show-me](https://github.com/humanlayer/skills/tree/4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329/plugins/show-me/skills/show-me) skill: choosing the smallest view that makes the point.
 - My own explanation skills: mental models in plain prose, stable examples with one-variable experiments, and walking a change in causal order.
 
 ## Develop
