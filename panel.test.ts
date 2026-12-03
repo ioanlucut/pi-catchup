@@ -43,7 +43,7 @@ describe('terminal learning views', () => {
     const { panel, view } = harness();
     panel.setLesson(lessonFixture);
 
-    expect(view()).toContain('istack-catchup · Caching');
+    expect(view()).toContain('catchup · Caching');
     expect(view()).toContain('The rule');
     expect(view()).toContain('[App] -- lookup user:42 --> [Cache]');
     expect(view()).toContain('stale');
@@ -292,7 +292,7 @@ describe('terminal learning views', () => {
     panel.render(100);
 
     expect(theme.fg).toHaveBeenCalledWith('text', lessonFixture.lesson.summary);
-    expect(theme.fg).toHaveBeenCalledWith('accent', expect.stringContaining('istack-catchup'));
+    expect(theme.fg).toHaveBeenCalledWith('accent', expect.stringContaining('catchup'));
   });
 
   it('restores the opaque panel background after Markdown resets', () => {

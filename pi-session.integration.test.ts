@@ -75,7 +75,7 @@ describe('catchup inside installed Pi', () => {
       };
       await session.bindExtensions({ mode: 'tui', uiContext: ui as ExtensionUIContext, onError: (error) => errors.push(error.error) });
       const before = manager.getBranch();
-      const running = session.prompt('/istack-catchup');
+      const running = session.prompt('/catchup');
       await vi.waitFor(() => expect(panel?.currentLesson).toEqual(lessonFixture.lesson));
       panel!.handleInput('2');
       panel!.handleInput('\u001b[C');

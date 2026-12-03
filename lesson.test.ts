@@ -53,7 +53,7 @@ describe('explanation source', () => {
   });
 
   it('suggests a topic when no completed answer exists', () => {
-    expect(() => lessonSource('', { sessionManager: SessionManager.inMemory() })).toThrow('/istack-catchup <concept>');
+    expect(() => lessonSource('', { sessionManager: SessionManager.inMemory() })).toThrow('/catchup <concept>');
   });
 });
 
@@ -181,7 +181,7 @@ describe('bounded explanation requests', () => {
 
     expect(request.input.length).toBeLessThanOrEqual(24_000);
     expect(input.sourceTruncated).toBe(true);
-    expect(input.source).toContain('[Source truncated by /istack-catchup]');
+    expect(input.source).toContain('[Source truncated by /catchup]');
   });
 
   it('rejects an unsafe context budget or oversized question', () => {

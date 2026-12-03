@@ -183,7 +183,7 @@ export class CatchupPanel implements Component, Focusable {
     const visible = body.slice(this.scroll, this.scroll + this.viewportRows);
     while (visible.length < this.viewportRows) visible.push('');
     const viewLabel = width < 80 ? `${this.tab} · ` : '';
-    const title = ` istack-catchup · ${viewLabel}${this.lesson?.title ?? (this.source.kind === 'topic' ? this.source.text : 'Last answer')} `.replace(/\s+/g, ' ');
+    const title = ` catchup · ${viewLabel}${this.lesson?.title ?? (this.source.kind === 'topic' ? this.source.text : 'Last answer')} `.replace(/\s+/g, ' ');
     const styledTitle = this.theme.fg('accent', this.theme.bold(truncateToWidth(title, contentWidth, '…', false)));
     const tabs = TABS.map((tab, index) => {
       const label = `${index + 1} ${tab}`;
@@ -420,7 +420,7 @@ export class CatchupPanel implements Component, Focusable {
       heading: (text) => /^#{1,6}\s*$/.test(terminalText(text)) ? '' : markdownTheme.heading(text),
       codeBlockBorder: () => '',
       codeBlockIndent: '',
-    }, { color: (text) => this.theme.fg(color, text) }).render(width);
+    }, { color: (text) => this.theme.fg(color, text) }).render(width).slice();
   }
 
   private row(text: string, width: number): string {

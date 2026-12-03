@@ -1,6 +1,6 @@
 import type { Usage } from '@earendil-works/pi-ai';
 import type { ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
-import { terminalText } from '../../_shared/terminal.js';
+import { terminalText } from './terminal.js';
 
 const MAX_SOURCE_CHARS = 24_000;
 const MAX_RESPONSE_CHARS = 64_000;
@@ -37,7 +37,7 @@ export type GenerateLesson = (
   signal: AbortSignal,
 ) => Promise<LessonResult>;
 
-export { terminalText } from '../../_shared/terminal.js';
+export { terminalText } from './terminal.js';
 
 export function lessonSource(
   args: string,
@@ -57,7 +57,7 @@ export function lessonSource(
       .join('\n');
     if (text.trim()) return { kind: 'answer', text: terminalText(text) };
   }
-  throw new Error('No completed answer yet. Try /istack-catchup <concept> first.');
+  throw new Error('No completed answer yet. Try /catchup <concept> first.');
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -131,7 +131,7 @@ export function parseLesson(text: string): Lesson {
 }
 
 // Self-contained because the side call cannot load skills; README.md records the design sources.
-const LESSON_PROMPT = `Create a compact terminal catch-up for /istack-catchup: repair one missing connection the source or follow-up reveals.
+const LESSON_PROMPT = `Create a compact terminal catch-up for /catchup: repair one missing connection the source or follow-up reveals.
 A trace follows one concrete item through named actors and observable state changes. Reuse its literal identifiers and values throughout.
 A marker [n] ties step n of the trace to the map: the viewer highlights it as "you are here" while the reader works through step n.
 A prediction is the reader's committed guess, made before any answer shows; the viewer scores it.
@@ -176,7 +176,7 @@ export function lessonRequest(
   const outputTokens = Math.min(OUTPUT_TOKENS, maxTokens);
   // One character per token is deliberately conservative for code and Unicode diagrams.
   const budget = Math.min(MAX_SOURCE_CHARS, contextWindow - outputTokens - INPUT_RESERVE_TOKENS);
-  if (budget < 2_000) throw new Error('The active model has too little context for /istack-catchup.');
+  if (budget < 2_000) throw new Error('The active model has too little context for /catchup.');
   if (question.length > MAX_QUESTION_CHARS) throw new Error('Keep the follow-up under 2000 characters.');
   const reference = {
     sourceKind: source.kind,
@@ -199,10 +199,10 @@ export function lessonRequest(
     // Account for JSON escaping, not just the source's raw character count.
     let start = 0;
     let end = Math.min(source.text.length, room);
-    input = JSON.stringify({ ...reference, source: '[Source truncated by /istack-catchup]' });
+    input = JSON.stringify({ ...reference, source: '[Source truncated by /catchup]' });
     while (start <= end) {
       const middle = Math.floor((start + end) / 2);
-      reference.source = `${source.text.slice(0, middle)}\n[Source truncated by /istack-catchup]`;
+      reference.source = `${source.text.slice(0, middle)}\n[Source truncated by /catchup]`;
       const candidate = JSON.stringify(reference);
       if (candidate.length <= budget) {
         input = candidate;
@@ -222,7 +222,7 @@ export async function generateLesson(
 ): Promise<LessonResult> {
   signal.throwIfAborted();
   const model = ctx.model;
-  if (!model) throw new Error('/istack-catchup requires an active model.');
+  if (!model) throw new Error('/catchup requires an active model.');
   const request = lessonRequest(source, question, previous, model.contextWindow, model.maxTokens);
   const result = await ctx.modelRegistry.streamSimple(model, {
     systemPrompt: request.systemPrompt,

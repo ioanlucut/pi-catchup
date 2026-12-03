@@ -14,19 +14,19 @@ export function registerCatchup(pi: ExtensionAPI, dependencies: CatchupDependenc
     active?.abort();
     active = undefined;
   });
-  pi.registerCommand('istack-catchup', {
+  pi.registerCommand('catchup', {
     description: 'Catch up on the last answer or a topic: a map, a traced walkthrough, an experiment, and scored predictions',
     handler: async (args, ctx) => {
       if (ctx.mode !== 'tui') {
-        ctx.ui.notify('/istack-catchup requires interactive terminal mode.', 'error');
+        ctx.ui.notify('/catchup requires interactive terminal mode.', 'error');
         return;
       }
       if (active) {
-        ctx.ui.notify('/istack-catchup is already open.', 'info');
+        ctx.ui.notify('/catchup is already open.', 'info');
         return;
       }
       if (!ctx.model) {
-        ctx.ui.notify('/istack-catchup requires an active model.', 'error');
+        ctx.ui.notify('/catchup requires an active model.', 'error');
         return;
       }
       let source: LessonSource;

@@ -34,7 +34,7 @@ function harness(generate?: GenerateLesson) {
   const pi = {
     on: (_event: string, callback: () => void) => { shutdown = callback; },
     registerCommand: (name: string, options: Command) => {
-      expect(name).toBe('istack-catchup');
+      expect(name).toBe('catchup');
       command = options;
     },
   };
@@ -47,7 +47,7 @@ function harness(generate?: GenerateLesson) {
   };
 }
 
-describe('/istack-catchup command', () => {
+describe('/catchup command', () => {
   it('opens the terminal viewer without adding conversation entries or aborting the main agent', async () => {
     const fixture = harness();
     const running = fixture.run();
@@ -113,7 +113,7 @@ describe('/istack-catchup command', () => {
     const fixture = harness();
     const first = fixture.run();
     await fixture.run('promises');
-    expect(fixture.mockNotify).toHaveBeenCalledWith('/istack-catchup is already open.', 'info');
+    expect(fixture.mockNotify).toHaveBeenCalledWith('/catchup is already open.', 'info');
     fixture.panel.handleInput('\u001b');
     await first;
     const second = fixture.run('promises');
@@ -140,7 +140,7 @@ describe('/istack-catchup command', () => {
 
     await fixture.run();
 
-    expect(fixture.mockNotify).toHaveBeenCalledWith('/istack-catchup requires interactive terminal mode.', 'error');
+    expect(fixture.mockNotify).toHaveBeenCalledWith('/catchup requires interactive terminal mode.', 'error');
     expect(fixture.mockGenerate).not.toHaveBeenCalled();
     expect(fixture.ctx.ui.custom).not.toHaveBeenCalled();
   });
@@ -151,7 +151,7 @@ describe('/istack-catchup command', () => {
     expect(fixture.mockNotify).toHaveBeenCalledWith(expect.stringContaining('No completed answer'), 'error');
     Object.assign(fixture.ctx, { model: undefined });
     await fixture.run();
-    expect(fixture.mockNotify).toHaveBeenCalledWith('/istack-catchup requires an active model.', 'error');
+    expect(fixture.mockNotify).toHaveBeenCalledWith('/catchup requires an active model.', 'error');
     expect(fixture.mockGenerate).not.toHaveBeenCalled();
   });
 });

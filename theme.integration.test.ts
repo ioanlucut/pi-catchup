@@ -15,7 +15,7 @@ import { lessonFixture } from './fixtures.js';
 import { CatchupPanel } from './panel.js';
 
 async function nativePanel() {
-  const root = mkdtempSync(join(tmpdir(), 'istack-catchup-theme-'));
+  const root = mkdtempSync(join(tmpdir(), 'catchup-theme-'));
   let theme!: Theme;
   const loader = new DefaultResourceLoader({
     cwd: root, agentDir: root, noExtensions: true, noSkills: true,
@@ -54,7 +54,7 @@ describe('catchup inherits the installed Pi theme', () => {
 
       expect(lines.every((line) => line.startsWith(theme.getBgAnsi('toolPendingBg')))).toBe(true);
       expect(lines[0].startsWith(theme.getBgAnsi('toolPendingBg') + theme.getFgAnsi('borderMuted') + '╭')).toBe(true);
-      expect(rendered).toContain(theme.fg('accent', theme.bold(' istack-catchup · Caching ')));
+      expect(rendered).toContain(theme.fg('accent', theme.bold(' catchup · Caching ')));
       expect(rendered).toContain(getMarkdownTheme().heading(theme.bold('The rule')));
       expect(rendered).toContain(theme.getFgAnsi('text') + lessonFixture.lesson.summary);
       panel.handleInput('2');
