@@ -274,7 +274,7 @@ describe('terminal learning views', () => {
     expect(panel.render(80).length).toBeLessThanOrEqual(rows);
   });
 
-  it('uses the same neutral surface and muted border as the status viewer', () => {
+  it('uses a neutral surface and a muted border', () => {
     const { panel, theme } = harness();
     panel.setLesson(lessonFixture);
 

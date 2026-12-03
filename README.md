@@ -5,6 +5,10 @@
 
 Lost track of what your [Pi](https://github.com/earendil-works/pi) agent just did? `/catchup` turns its last answer, or any concept you name, into a short lesson in the terminal: a map, the steps, one worked example, and a quiz that checks you really got it.
 
+| `Steps`: one operation at a time, tied to the map | `Check`: commit a prediction, then see the answer |
+| --- | --- |
+| ![Steps view](docs/steps.png) | ![Check view after a missed prediction](docs/check.png) |
+
 ```sh
 pi install git:github.com/ioanlucut/pi-catchup
 ```
@@ -24,7 +28,7 @@ Then `/reload` in Pi.
 | --- | --- | --- |
 | `1` | `Map` | One rule and a text diagram; each `[n]` marker ties a row to step `n`. |
 | `2` | `Steps` | One operation at a time: the map cropped to the current row, then `Input` → action → `Output`. |
-| `3` | `Example` | One worked example; code is labelled illustrative or runnable, never executed. |
+| `3` | `Example` | One worked example and a one-variable experiment; code is labelled runnable or pseudocode, and results are predicted, never executed. |
 | `4` | `Check` | Predict the outcome with `a`–`d` before the answer shows; scored `✓` / `✗`. |
 | `5` | `Source` | The original answer or topic, also while the lesson generates or after it fails. |
 
@@ -35,14 +39,14 @@ The tab bar shows progress: `●` visited steps, `◉` the current one, `✓n/m`
 | Key | Action |
 | --- | --- |
 | `Tab` / `Shift+Tab` | next / previous view |
-| `←` `→` or `h` `l` | previous / next step or question |
-| `↑` `↓` or `k` `j`, `PageUp` `PageDown`, `Home` `End` | scroll |
+| `←` `→` or `h` `l` | previous / next step in `Steps` or question in `Check`; in other views, previous / next view |
+| `↑` `↓` or `k` `j`, `PageUp` `PageDown`, `Home` `End`, mouse wheel | scroll |
 | `Enter` | details in `Steps`; reveal the answer in `Check` (that check is then not scored) |
 | `a`–`d` | commit a prediction; the first pick is final |
 | `?` | ask a follow-up; the lesson is revised around it. After a miss, it is prefilled with your pick and the right answer. |
 | `r` | retry the latest request |
 | `Esc` | close the follow-up input, then the viewer (cancels a pending model call) |
-| `q`, `Ctrl+C` | close the viewer; the main agent keeps running |
+| `q` (outside the follow-up input), `Ctrl+C` | close the viewer; the main agent keeps running |
 
 Scrolling, switching views, revealing, predicting, and resizing make no model calls.
 

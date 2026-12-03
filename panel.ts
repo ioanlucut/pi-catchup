@@ -19,7 +19,7 @@ type Tab = typeof TABS[number];
 type Check = Lesson['checks'][number];
 const FRAME_ROWS = 7;
 const PANEL_HEIGHT_RATIO = 0.9;
-// Match the status viewer's neutral surface; custom-message colors can tint the whole lesson.
+// A neutral surface; custom-message colors can tint the whole lesson.
 const PANEL_BACKGROUND = 'toolPendingBg';
 const PANEL_BORDER = 'borderMuted';
 const CONTROLS = 'Tab views · ←/→ step · ↑/↓ scroll · a–d predict · Enter reveal · ? ask · Esc close';
